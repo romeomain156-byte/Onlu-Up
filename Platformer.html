@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Climb to the Top</title>
+
+<style>
+body{
+margin:0;
+overflow:hidden;
+background:#87CEEB;
+font-family:Arial;
+touch-action:none;
+}
+
+canvas{
+display:block;
+background:linear-gradient(#87CEEB,#dff6ff);
+}
+
+#controls{
+position:fixed;
+bottom:20px;
+width:100%;
+display:flex;
+justify-content:space-between;
+pointer-events:none;
+}
+
+.leftControls,.rightControls{
+display:flex;
+gap:10px;
+padding:20px;
+pointer-events:auto;
+}
+
+button{
+width:80px;
+height:80px;
+border:none;
+border-radius:50%;
+font-size:30px;
+background:rgba(255,255,255,.7);
+}
+
+#message{
+position:absolute;
+top:20px;
+left:50%;
+transform:translateX(-50%);
+font-size:30px;
+font-weight:bold;
+color:white;
+text-shadow:2px 2px black;
+display:none;
+}
+
+/* Pause button */
+#pauseBtn{
+position:fixed;
+top:15px;
+right:15px;
+width:50px;
+height:50px;
+font-size:20px;
+border-radius:8px;
+background:rgba(255,255,255,0.8);
+border:none;
+cursor:pointer;
+z-index:100;
+pointer-events:auto;
+}
+
+/* Pause overlay */
+#pauseScreen{
+display:none;
+position:fixed;
+top:0; left:0;
+width:100%; height:100%;
+background:rgba(0,0,0,0.75);
+z-index:200;
+align-items:center;
+justify-content:center;
+flex-direction:column;
+gap:20px;
+}
+
+#pauseScreen.visible{
+display:flex;
+}
+
+#pauseScreen h1{
+color:white;
+font-size:3rem;
+margin:0 0 10px;
+letter-spacing:0.1em;
+text-shadow:2px 2px 8px black;
+}
+
+.pause-btn{
+width:220px;
+height:60px;
+border-radius:8px;
+font-size:1.1rem;
+font-family:Arial;
+font-weight:bold;
+letter-spacing:0.1em;
+text-transform:uppercase;
+cursor:pointer;
+border:2px solid white;
+transition:background 0.15s, color 0.15s;
+}
+
+#continueBtn{
+background:white;
+color:#111;
+}
+
+#continueBtn:hover{
+background:#ddd;
+}
+
+#backBtn{
+background:transparent;
+color:white;
+}
+
+#backBtn:hover{
+background:rgba(255,255,255,0.15);
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="message"></div>
+
+<!-- Pause button -->
+<button id="pauseBtn">⏸</button>
+
+<!-- Pause screen overlay -->
+<div id="pauseScreen">
+  <h1>PAUSED</h1>
+  <button class="pause-btn" id="continueBtn">▶ Continue</button>
+  <button class="pause-btn" id="backBtn">← Main Menu</button>
+</div>
+
+<div id="controls">
+  <div class="leftControls">
+    <button id="left">◀</button>
+    <button id="right">▶</button>
+  </div>
+  <div class="rightControls">
+    <button id="jump">⬆</button>
+  </div>
+</div>
+
+<script>
+let startTime = Date.now();
+let finished = false;
+let finishTime = 0;
+let paused = false;
+let pausedAt = 0;
+let elapsedBeforePause = 0;
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const player = {
+  x: (canvas.width / 2) - (35 / 2),
+  y: canvas.height - 100,
+  w: 35,
+  h: 45,
+  vx: 0,
+  vy: 0,
+  speed: 5,
+  jump: 14,
+  ground: false
+};
+
+const gravity = .7;
+const keys = {};
+
+document.addEventListener("keydown", e => {
+  keys[e.key] = true;
+  if (e.key === "Escape") togglePause();
+});
+document.addEventListener("keyup", e => { keys[e.key] = false; });
+
+// Pause logic
+const pauseScreen = document.getElementById("pauseScreen");
+const pauseBtn = document.getElementById("pauseBtn");
+const continueBtn = document.getElementById("continueBtn");
+const backBtn = document.getElementById("backBtn");
+
+function togglePause() {
+  if (finished) return;
+  paused = !paused;
+  pauseScreen.classList.toggle("visible", paused);
+  pauseBtn.textContent = paused ? "▶" : "⏸";
+  if (paused) {
+    elapsedBeforePause += Date.now() - startTime;
+  } else {
+    startTime = Date.now();
+    requestAnimationFrame(game);
+  }
+}
+
+pauseBtn.addEventListener("click", togglePause);
+continueBtn.addEventListener("click", togglePause);
+backBtn.addEventListener("click", () => {
+  window.location.href = "MainMenu.html";
+});
+
+function touch(btn, key) {
+  btn.addEventListener("touchstart", e => { e.preventDefault(); keys[key] = true; });
+  btn.addEventListener("touchend", e => { e.preventDefault(); keys[key] = false; });
+}
+
+touch(document.getElementById("left"), "ArrowLeft");
+touch(document.getElementById("right"), "ArrowRight");
+
+document.getElementById("jump").addEventListener("touchstart", e => {
+  e.preventDefault();
+  if (player.ground) player.vy = -player.jump;
+});
+
+const center = canvas.width / 2;
+
+const platforms = [
+  {x:center-650,y:canvas.height-20,w:1300,h:20},
+  {x:center-90,y:canvas.height-120,w:180,h:20,move:true,dir:1,speed:6,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-260,w:180,h:20,move:true,dir:1,speed:9,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-400,w:180,h:20,move:true,dir:1,speed:7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-540,w:180,h:20,move:true,dir:1,speed:8,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-680,w:180,h:20,move:true,dir:1,speed:7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-820,w:180,h:20,move:true,dir:1,speed:6,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-960,w:180,h:20,move:true,dir:1,speed:6.7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-1100,w:180,h:20,move:true,dir:1,speed:9.7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-1240,w:180,h:20,move:true,dir:1,speed:9,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-1380,w:180,h:20,move:true,dir:1,speed:8,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-1520,w:180,h:20,move:true,dir:1,speed:12,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-1660,w:180,h:20,move:true,dir:1,speed:11,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-1800,w:180,h:20,move:true,dir:1,speed:8,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-1940,w:180,h:20,move:true,dir:1,speed:6.5,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-2080,w:180,h:20,move:true,dir:1,speed:5.2,min:center-650,max:center+462},
+  {x:center-80,y:canvas.height-2220,w:160,h:20,move:true,dir:1,speed:7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-2360,w:180,h:20,move:true,dir:1,speed:6.3,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-2500,w:180,h:20,move:true,dir:1,speed:8,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-2640,w:180,h:20,move:true,dir:1,speed:8.1,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-2780,w:180,h:20,move:true,dir:1,speed:7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-2920,w:180,h:20,move:true,dir:1,speed:11.2,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-3060,w:180,h:20,move:true,dir:1,speed:9,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-3200,w:180,h:20,move:true,dir:1,speed:6,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-3340,w:180,h:20,move:true,dir:1,speed:7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-3480,w:180,h:20,move:true,dir:1,speed:8.5,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-3620,w:180,h:20,move:true,dir:1,speed:6.2,min:center-650,max:center+462},
+  {x:center-80,y:canvas.height-3760,w:160,h:20,move:true,dir:1,speed:9,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-3900,w:180,h:20,move:true,dir:1,speed:7.3,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-4040,w:180,h:20,move:true,dir:1,speed:8,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-4180,w:180,h:20,move:true,dir:1,speed:12.1,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-4320,w:180,h:20,move:true,dir:1,speed:9,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-4460,w:180,h:20,move:true,dir:1,speed:12.2,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-4600,w:180,h:20,move:true,dir:1,speed:7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-4740,w:180,h:20,move:true,dir:1,speed:10,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-4880,w:180,h:20,move:true,dir:1,speed:7,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-5020,w:180,h:20,move:true,dir:1,speed:9,min:center-650,max:center+462},
+  {x:center-90,y:canvas.height-5160,w:180,h:20,move:true,dir:1,speed:11,min:center-650,max:center+462},
+  {x:center-100,y:canvas.height-5300,w:200,h:20,color:"lime"}
+];
+
+let camera = 0;
+
+function update() {
+  if (paused || finished) return;
+
+  player.vx = 0;
+
+  if (keys["ArrowLeft"] || keys["a"]) player.vx = -player.speed;
+  if (keys["ArrowRight"] || keys["d"]) player.vx = player.speed;
+  if ((keys["ArrowUp"] || keys[" "] || keys["w"]) && player.ground) {
+    player.vy = -player.jump;
+  }
+
+  player.vy += gravity;
+  player.x += player.vx;
+  player.y += player.vy;
+  player.ground = false;
+
+  for (let p of platforms) {
+    if (
+      player.x + player.w > p.x &&
+      player.x < p.x + p.w &&
+      player.y + player.h > p.y &&
+      player.y + player.h < p.y + 20 &&
+      player.vy >= 0
+    ) {
+      player.y = p.y - player.h;
+      player.vy = 0;
+      player.ground = true;
+      if (p.move) player.x += p.speed * p.dir;
+    }
+  }
+
+  for (let p of platforms) {
+    if (p.move) {
+      p.x += p.speed * p.dir;
+      if (p.x > p.max) p.dir = -1;
+      if (p.x < p.min) p.dir = 1;
+    }
+  }
+
+  if (player.y > canvas.height + camera + 300) {
+    player.x = (canvas.width / 2) - (35 / 2);
+    player.y = canvas.height - 100;
+    camera = 0;
+    startTime = Date.now();
+    elapsedBeforePause = 0;
+  }
+
+  camera = Math.min(camera, player.y - canvas.height / 2);
+
+  if (!finished && player.y < platforms[platforms.length - 1].y + 20) {
+    finished = true;
+    finishTime = (elapsedBeforePause + Date.now() - startTime) / 1000;
+    const msg = document.getElementById("message");
+    msg.style.display = "block";
+    msg.innerHTML = `
+      <div style="background:rgba(0,0,0,0.7);padding:30px 40px;border-radius:12px;text-align:center;">
+        <h1>🏆 YOU WIN!</h1>
+        <p>Your Time</p>
+        <h2>${finishTime.toFixed(2)} Seconds</h2>
+        <button onclick="location.reload()" style="width:auto;height:auto;padding:12px 24px;font-size:1rem;border-radius:8px;margin:8px;">Play Again</button>
+        <button onclick="window.location.href='MainMenu.html'" style="width:auto;height:auto;padding:12px 24px;font-size:1rem;border-radius:8px;margin:8px;">Main Menu</button>
+      </div>
+    `;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(0, -camera);
+
+  for (let p of platforms) {
+    ctx.fillStyle = p.color || "#8B4513";
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+  }
+
+  ctx.fillStyle = "red";
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+
+  ctx.restore();
+
+  ctx.fillStyle = "black";
+  ctx.font = "22px Arial";
+  ctx.fillText("Reach the GREEN platform!", 20, 35);
+
+  ctx.fillStyle = "black";
+  ctx.font = "24px Arial";
+  let currentTime = finished ? finishTime : (elapsedBeforePause + Date.now() - startTime) / 1000;
+  ctx.fillText("Time: " + currentTime.toFixed(2) + "s", canvas.width - 170, 35);
+}
+
+function game() {
+  update();
+  draw();
+  if (!paused) requestAnimationFrame(game);
+}
+
+game();
+</script>
+
+</body>
+</html>

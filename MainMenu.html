@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Only Up</title>
+  <style>
+    :root {
+      --bg-color:           #000000;
+      --bg-panel:           rgba(13,13,13,0.85);
+      --border-color:       #2a2a2a;
+      --title-color:        #ffffff;
+      --subtitle-color:     #666666;
+      --btn-bg:             rgba(17,17,17,0.9);
+      --btn-bg-hover:       rgba(30,30,30,0.95);
+      --btn-border:         #333333;
+      --btn-border-hover:   #ffffff;
+      --btn-text:           #ffffff;
+      --btn-text-hover:     #ffffff;
+      --btn-accent:         #ffffff;
+      --font-title:         'Georgia', serif;
+      --font-ui:            'Courier New', monospace;
+      --menu-width:         360px;
+      --btn-gap:            12px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--btn-text);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* ============================================================
+       BACKGROUND VIDEO
+       Place your screen recording file in the same folder and
+       update the src attributes below to match your filename.
+       Supported formats: .mp4 (recommended), .webm, .ogg
+    ============================================================ */
+    #bg-video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+      opacity: 1;
+    }
+
+    /* Dark overlay so the menu stays readable over the video */
+    #bg-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 1;
+    }
+
+    .menu-panel {
+      position: relative;
+      z-index: 2;
+      width: var(--menu-width);
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      padding: 48px 40px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--btn-gap);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .menu-title {
+      font-family: var(--font-title);
+      font-size: 2.2rem;
+      font-weight: normal;
+      letter-spacing: 0.12em;
+      color: var(--title-color);
+      text-transform: uppercase;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .menu-subtitle {
+      font-size: 0.7rem;
+      letter-spacing: 0.25em;
+      color: var(--subtitle-color);
+      text-transform: uppercase;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .menu-divider {
+      width: 100%;
+      height: 1px;
+      background-color: var(--border-color);
+      margin-bottom: 8px;
+    }
+
+    .menu-buttons {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: var(--btn-gap);
+    }
+
+    .menu-btn {
+      width: 100%;
+      padding: 14px 20px;
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      border: 1px solid var(--btn-border);
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      cursor: pointer;
+      text-align: left;
+      transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        padding-left 0.15s ease;
+      position: relative;
+    }
+
+    .menu-btn::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      background-color: var(--btn-accent);
+      transition: width 0.15s ease;
+    }
+
+    .menu-btn:hover {
+      background-color: var(--btn-bg-hover);
+      border-color: var(--btn-border-hover);
+      color: var(--btn-text-hover);
+      padding-left: 28px;
+    }
+
+    .menu-btn:hover::before {
+      width: 3px;
+    }
+
+    .menu-btn:active {
+      opacity: 0.7;
+    }
+
+    .menu-footer {
+      margin-top: 20px;
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      color: var(--subtitle-color);
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+
+  <!--
+    ================================================================
+    BACKGROUND VIDEO — HOW TO USE:
+    1. Put your screen recording in the same folder as this file.
+    2. Change "your-recording.mp4" below to your actual filename.
+    3. If you have a .webm version too, add it as a second <source>.
+    ================================================================
+  -->
+  <video id="bg-video" autoplay muted loop playsinline>
+    <source src="gameplay.mp4" type="video/mp4">
+    <!-- <source src="your-recording.webm" type="video/webm"> -->
+  </video>
+
+  <div id="bg-overlay"></div>
+
+  <div class="menu-panel">
+
+    <h1 class="menu-title">Only Up</h1>
+    <p class="menu-subtitle">Made by Romel Chavez</p>
+
+    <div class="menu-divider"></div>
+
+    <nav class="menu-buttons">
+
+      <button class="menu-btn" onclick="handleStartGame()">
+        Start Game
+      </button>
+
+      <button class="menu-btn" onclick="handleExit()">
+        Exit
+      </button>
+
+    </nav>
+
+    <p class="menu-footer">v1.0.0 &nbsp;&middot;&nbsp; &copy; 2026</p>
+
+  </div>
+
+  <script>
+    function handleStartGame() {
+      window.open('Platformer.html', '_blank');
+    }
+
+    function handleExit() {
+      window.close();
+    }
+  </script>
+
+</body>
+</html>
